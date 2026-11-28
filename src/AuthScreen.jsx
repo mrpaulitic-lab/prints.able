@@ -1,12 +1,19 @@
 import React, { useState } from "react";
 import { supabase } from "./supabaseClient";
 import GlobalStyle from "./GlobalStyle";
+import Logo from "./Logo";
+import { StoreGallery, TestimonialList } from "./CommunityParts";
 
 const EXAMPLES = [
   { idea: "Coffee brand for night-shift nurses", brand: "Graveyard Grounds", tagline: "Fuel for the shift nobody sees" },
   { idea: "Merch for plant parents who kill everything", brand: "Serial Killer Succulents", tagline: "We've all been there" },
   { idea: "Running club for slow, happy joggers", brand: "Last Place Club", tagline: "We finish. That's the whole plan." },
 ];
+
+function getReferrerId() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("ref");
+}
 
 export default function AuthScreen() {
   const [mode, setMode] = useState("signin");
@@ -15,6 +22,7 @@ export default function AuthScreen() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [busy, setBusy] = useState(false);
+  const referrerId = getReferrerId();
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -23,9 +31,15 @@ export default function AuthScreen() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: referrerId ? { data: { referred_by_id: referrerId } } : undefined,
+        });
         if (error) throw error;
-        setInfo("Check your email to confirm your account, then sign in.");
+        setInfo(referrerId
+          ? "Check your email to confirm — you and your friend both just earned bonus generations!"
+          : "Check your email to confirm your account, then sign in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -40,11 +54,19 @@ export default function AuthScreen() {
   return (
     <div className="pb2-app">
       <GlobalStyle />
-      <div className="pb2-wrap" style={{ maxWidth: 420, marginTop: 60 }}>
-        <h1 className="pb2-title">Print<span>sable</span></h1>
+      <div className="pb2-wrap" style={{ maxWidth: 460, marginTop: 40 }}>
+        <h1 className="pb2-title"><Logo /></h1>
         <p style={{ fontSize: 14, color: "var(--muted)", marginTop: 8 }}>
           Turn a concept into a real product, start to finish.
         </p>
+
+        {referrerId && (
+          <div className="pb2-card" style={{ marginTop: 16, borderColor: "var(--accent2)" }}>
+            <p style={{ fontSize: 13, margin: 0 }}>
+              👋 You were invited! Sign up and you'll both get 3 bonus generations.
+            </p>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="pb2-card" style={{ marginTop: 20 }}>
           <label className="pb2-label">Email</label>
@@ -66,14 +88,17 @@ export default function AuthScreen() {
           {mode === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}
         </button>
 
-        <div className="pb2-section-label" style={{ marginTop: 36, textAlign: "center" }}>What Printsable can make</div>
+        <div className="pb2-section-label" style={{ marginTop: 36 }}>What Printsable can make</div>
         {EXAMPLES.map((ex, i) => (
           <div key={i} className="pb2-card" style={{ marginTop: 12 }}>
-            <div className="pb2-hint" style={{ marginBottom: 6 }}>Idea: "{ex.idea}"</div>
+            <div className="pb2-hint" style={{ marginBottom: 6 }}>Example idea: "{ex.idea}"</div>
             <strong style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 16 }}>{ex.brand}</strong>
             <p style={{ fontStyle: "italic", color: "var(--muted)", margin: "2px 0 0", fontSize: 14 }}>{ex.tagline}</p>
           </div>
         ))}
+
+        <StoreGallery hideWhenEmpty />
+        <TestimonialList hideWhenEmpty />
       </div>
     </div>
   );
