@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import GlobalStyle from "./GlobalStyle";
+import Logo from "./Logo";
 import AuthScreen from "./AuthScreen";
 import Studio from "./Studio";
 import Dashboard from "./Dashboard";
@@ -10,6 +11,7 @@ import PushToPrintify from "./PushToPrintify";
 import PublicStorefront from "./PublicStorefront";
 import AssetLibrary from "./AssetLibrary";
 import DesignEditor from "./DesignEditor";
+import Community from "./Community";
 import AssistantChat from "./AssistantChat";
 import UsageBadge from "./UsageBadge";
 
@@ -59,8 +61,8 @@ function AuthenticatedApp() {
     <div className="pb2-app">
       <GlobalStyle />
       <div className="pb2-wrap">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 20 }}>
-          <h1 className="pb2-title">Print<span>sable</span></h1>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 22 }}>
+          <h1 className="pb2-title"><Logo /></h1>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <UsageBadge session={session} />
             <button className="pb2-nav-link" onClick={() => supabase.auth.signOut()}>Sign out</button>
@@ -77,6 +79,9 @@ function AuthenticatedApp() {
           </button>
           <button className={`pb2-nav-link ${tab === "assets" ? "active" : ""}`} onClick={() => setTab("assets")}>
             My Assets
+          </button>
+          <button className={`pb2-nav-link ${tab === "community" ? "active" : ""}`} onClick={() => setTab("community")}>
+            Community
           </button>
         </div>
 
@@ -101,6 +106,8 @@ function AuthenticatedApp() {
             onOpenPush={openPush}
           />
         )}
+
+        {tab === "community" && <Community session={session} />}
 
         {tab === "editor" && editorTarget && (
           <DesignEditor
