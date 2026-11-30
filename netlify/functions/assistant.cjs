@@ -1,16 +1,7 @@
-const { createClient } = require("@supabase/supabase-js");
-const OpenAI = require("openai");
+const { supabaseAdmin, getUserFromToken } = require("./_shared.cjs");
+const { openai } = require("./lib/ai-client.cjs");
 
-const supabaseAdmin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-async function getUserFromToken(authHeader) {
-  const token = (authHeader || "").replace("Bearer ", "");
-  if (!token) return null;
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-  if (error) return null;
-  return data.user;
-}
+const DAILY_LIMIT = 30;
 
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") {
@@ -26,6 +17,27 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: JSON.stringify({ error: "No message provided." }) };
   }
 
+  // Daily limit, so nobody can run up your AI bill with the helper.
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count, error: countError } = await supabaseAdmin
+    .from("usage_log")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("kind", "assistant")
+    .gte("created_at", since);
+
+  if (countError) {
+    console.error(countError);
+    return { statusCode: 500, body: JSON.stringify({ error: "The helper is unavailable right now. Try again shortly." }) };
+  }
+  if ((count || 0) >= DAILY_LIMIT) {
+    return {
+      statusCode: 429,
+      body: JSON.stringify({ error: `You've reached today's limit of ${DAILY_LIMIT} helper messages. It resets within 24 hours.` }),
+    };
+  }
+  await supabaseAdmin.from("usage_log").insert([{ user_id: user.id, kind: "assistant" }]);
+
   try {
     const completion = await openai.chat.completions.create({
       model: "gpt-4o-mini",
@@ -34,10 +46,15 @@ exports.handler = async (event) => {
           role: "system",
           content:
             "You are the in-app helper for Printsable, a tool that turns a business idea into an AI-generated " +
-            "merch brand, real product designs, and lets users push products to Printify (a print-on-demand " +
-            "service) and publish a storefront page. Help users understand errors, pick compatible products, " +
-            "and use the app. Keep answers short, plain, and specific. If asked something outside Printsable's " +
-            "scope, say so honestly. You cannot take actions yourself — only explain and guide.",
+            "merch brand, designs, and real draft products on Printify (a print-on-demand service), plus a " +
+            "public storefront page, a product-ideas tool that suggests items from Printify's real catalog, " +
+            "and a community area. Printify products are created as drafts — tell users to find them in their " +
+            "Printify account under My Products > Drafts, and that publishing to a Printify Pop-Up Store (free, " +
+            "in their Printify dashboard) is how they get a real Buy link. Products can have several print " +
+            "areas (front, back, sleeves), and users choose what goes in each one. Help users understand " +
+            "errors, pick compatible products, and use the app. Keep answers short, plain, and specific. " +
+            "If asked something outside Printsable's scope, say so honestly. You cannot take actions yourself " +
+            "— only explain and guide.",
         },
         ...history.map((m) => ({
           role: m.role === "assistant" ? "assistant" : "user",
